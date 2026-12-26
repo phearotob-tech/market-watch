@@ -29,6 +29,7 @@ input[type="checkbox"] { width:24px; height:24px; flex:none; }
 .c-up line, .c-up rect { stroke:var(--up); fill:var(--panel); } .c-down line, .c-down rect { stroke:var(--down); fill:var(--down); }
 .ghost { opacity:.35; }
 .chart text { font-size:11px; fill:var(--text); }
+.grid line { stroke:#27313b; } .chart .grid text { fill:var(--muted); }
 .l-entry line { stroke:var(--text); stroke-dasharray:2 3; } .l-inv line { stroke:var(--copper); stroke-width:2; } .l-inv text { fill:var(--copper); }
 .l-target line { stroke:var(--muted); stroke-dasharray:6 4; }
 ul { padding-left:20px; margin:4px 0; }

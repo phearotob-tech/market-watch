@@ -5,7 +5,7 @@ import { analyze, expire, type Input } from '../src/engine/analyze';
 import { aggregate, D1, H1, H4, M15, samplesTo15m } from '../src/engine/bars';
 import { fmt } from '../src/engine/format';
 import { diff } from '../src/engine/diff';
-import { runAll, nextRunAt, type Fetcher } from '../src/data/load';
+import { loadGold, runAll, nextRunAt, type Fetcher } from '../src/data/load';
 import { get, resetCache } from '../server/proxy';
 import type { Bar } from '../src/engine/types';
 
@@ -158,4 +158,20 @@ test('invalidation is still detected after an outage, including a wick in the fo
   };
   const back = await runAll(['BTCUSDT'], wick, down, NOW + 2000, false);
   assert.equal(back.results.BTCUSDT!.status, 'INVALIDATED');
+});
+
+test('gold uses history after a weekend, only when it agrees with the live samples', async () => {
+  const hist = path([[0, 2000], [400, 2000]], M15, 1);
+  const live = hist.slice(-28); // 7 hours since the market reopened
+  const feed = (shift: number): Fetcher => async key => {
+    const rows = (b: Bar[]) => ({ candles: b.map(x => ({ t: x.t / 1000, o: x.o + shift, h: x.h + shift, l: x.l + shift, c: x.c + shift })) });
+    const data = key === 'mc:gold' ? { price: 2000, timestamp: new Date(NOW).toISOString(), stale: false }
+      : key === 'xaus:intraday' ? { points: live.flatMap(b => [0, 1, 2].map(k => ({ t: b.t / 1000 + k * 300, p: b.c }))) }
+      : key === 'xaus:15m' ? rows(hist) : key === 'xaus:1h' ? rows(aggregate(hist, H1)) : rows([]);
+    return { data, fetchedAt: NOW, endpoint: key };
+  };
+  const ok = await loadGold(feed(0), NOW);
+  assert.ok(ok.m15.length >= 200 && ok.h1.length >= 20);
+  const off = await loadGold(feed(50), NOW);
+  assert.equal(off.m15.length, 28);
 });

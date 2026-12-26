@@ -19,6 +19,10 @@ export function Chart({ bars, dur, result, labels }: { bars: Bar[]; dur: number;
   );
   return (
     <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${result.symbol} chart`}>
+      {[hi, (hi + lo) / 2, lo].map((v, i) => <g key={i} className="grid">
+        <line x1={0} x2={W - R} y1={y(v)} y2={y(v)} />
+        <text x={4} y={y(v) + (i === 0 ? 12 : -3)}>{fmt(v)}</text>
+      </g>)}
       {z && band(z.low, z.high, 'band-entry')}
       {risk && band(risk.low, risk.high, 'band-risk')}
       {view.map((b, i) => {

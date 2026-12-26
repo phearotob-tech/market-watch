@@ -41,16 +41,20 @@ export async function loadCrypto(sym: Sym, f: Fetcher): Promise<Input> {
 
 const median = (a: number[]) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
 
+/** Union by open time; bars built from the live samples win where both exist. */
+const fill = (history: Bar[], live: Bar[]) =>
+  [...new Map([...history, ...live].map(b => [b.t, b])).values()].sort((a, b) => a.t - b.t);
+
 export async function loadGold(f: Fetcher, now: number): Promise<Input> {
-  const [spot, intra, hist, day] = await Promise.all([
+  const [spot, intra, hist, day, fine] = await Promise.all([
     f('mc:gold'), f('xaus:intraday'),
-    f('xaus:1h').catch(() => null), f('xaus:1d').catch(() => null),
+    f('xaus:1h').catch(() => null), f('xaus:1d').catch(() => null), f('xaus:15m').catch(() => null),
   ]);
   const price = num(spot.data.price), quoteAt = Date.parse(spot.data.timestamp);
   if (!Number.isFinite(quoteAt)) throw new Error('gold quote has no timestamp');
   const pts = list(intra.data).filter(x => x.p != null).map(x => ({ t: num(x.t) * 1000, p: num(x.p) }));
-  const m15 = samplesTo15m(pts);
-  const h1i = aggregate(m15, H1);
+  let m15 = samplesTo15m(pts);
+  let h1i = aggregate(m15, H1);
   const notes = ['GOLD_SAMPLED'];
   let h4: Bar[] = [], d1: Bar[] = [], h1c: Bar[] = [], blocked: string | undefined;
 
@@ -62,6 +66,14 @@ export async function loadGold(f: Fetcher, now: number): Promise<Input> {
   if (agrees) {
     // 4H history comes from XAUS 1h candles: 48 h of intraday gives only 12 four-hour bars.
     h4 = aggregate(completed(h1c, H1, now), H4);
+    // After a weekend, 48 h of samples is too short. Older bars come from the real 15m and 1h history.
+    if (fine) try {
+      const c15 = completed(candles(fine.data), M15, now);
+      const at = new Map(m15.map(b => [b.t, b.c]));
+      const d = c15.filter(b => at.has(b.t)).map(b => Math.abs(b.c / at.get(b.t)! - 1));
+      if (d.length >= 12 && median(d) <= 0.003) m15 = fill(c15, m15);
+    } catch { /* keep the sampled bars only */ }
+    h1i = fill(completed(h1c, H1, now), h1i);
     if (day) try { d1 = candles(day.data); } catch { d1 = []; }
   } else notes.push('GOLD_HISTORY_UNVERIFIED');
   if (!d1.length) notes.push('DAILY_LIMITED');
@@ -75,7 +87,7 @@ export async function loadGold(f: Fetcher, now: number): Promise<Input> {
     quoteAt: Math.min(quoteAt, lastPt ? lastPt + M15 : quoteAt), change24hPct: change24,
     sourceStale: spot.data.stale === true, fetchedAt: intra.fetchedAt,
     sourceName: 'MetalCharts spot + XAUS bars', notes, blocked,
-    endpoints: [spot, intra, hist, day].flatMap(x => (x ? [x.endpoint] : [])),
+    endpoints: [spot, intra, hist, day, fine].flatMap(x => (x ? [x.endpoint] : [])),
   };
 }
 

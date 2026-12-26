@@ -14,6 +14,7 @@ export function upstream(key: string): { url: string; ttl: number } | null {
   const fixed: Record<string, { url: string; ttl: number }> = {
     'mc:gold': { url: 'https://api.metalcharts.org/v1/gold', ttl: Q },
     'xaus:intraday': { url: 'https://xaus.com/api/v1/intraday?hours=48', ttl: Q },
+    'xaus:15m': { url: 'https://xaus.com/api/v1/chart?symbol=xau&range=1mo&interval=15m', ttl: Q },
     'xaus:1h': { url: 'https://xaus.com/api/v1/chart?symbol=xau&range=3mo&interval=1h', ttl: Q },
     'xaus:1d': { url: 'https://xaus.com/api/v1/chart?symbol=xau&range=2y&interval=1d', ttl: 6 * 3_600_000 },
   };

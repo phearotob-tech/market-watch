@@ -22,11 +22,12 @@ a static-only host will not work. Without Vite: `bun scripts/build.mjs && npm st
 
 - Gold 4H bars come from XAUS `/chart` 1h candles: 48 h of intraday gives only 12 four-hour bars.
   That history is used only if it agrees with the 5-minute feed within 0.3% (it could be futures).
-- Gold 15m ATR percentile ranks fewer than 200 bars (48 h is at most 192); the app says so.
+- Older gold 15m and 1h bars are taken from XAUS `/chart` when they agree with the live samples.
+  If they are unavailable, the ATR percentile ranks fewer than 200 bars and the app says so.
 - Gold is often "old data": weekends, holidays, daily market breaks. MetalCharts' own `stale`
   flag only trips after five days, so the 20-minute timestamp rule is applied as well.
 - Counter-trend means the daily chart opposes the 4H trend (labelled, agreement capped at 40).
-- A cold run is 29 upstream calls; later runs are fewer because 4H and daily bars are cached.
+- A cold run is 30 upstream calls; later runs are fewer because 4H and daily bars are cached.
 - No server-side snapshot history (browser keeps the last 96 runs). No Notification API.
 
 ## Thresholds chosen here (brief did not fix them)
